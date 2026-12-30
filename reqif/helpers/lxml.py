@@ -52,9 +52,9 @@ def lxml_stringify_namespaced_children(node, namespace_tag=None) -> str:
             f"This method must be called on a namespaced tag. "
             f"Tag: {node}, line: {node.sourceline}."
         )
-        nskey = next(iter(node.nsmap.keys()))
+        default_nskey = next(iter(node.nsmap.keys()))
     else:
-        nskey = namespace_tag
+        default_nskey = namespace_tag
 
     def _lxml_stringify_reqif_ns_node(node):
         output = ""
@@ -79,11 +79,16 @@ def lxml_stringify_namespaced_children(node, namespace_tag=None) -> str:
                 if ns_ == node_ns and nskey_ is None:
                     node_has_its_own_ns = True
 
+        node_nskey = (
+            namespace_tag
+            if namespace_tag is not None
+            else (node.prefix if node.prefix is not None else default_nskey)
+        )
         tag = (
             node_no_ns_tag
             if node_has_its_own_ns
             else (
-                f"{nskey}:{node_no_ns_tag}"
+                f"{node_nskey}:{node_no_ns_tag}"
                 if node.tag[0] == "{" or namespace_tag is not None
                 else node.tag
             )
@@ -155,7 +160,11 @@ def lxml_stringify_node(node, root_node=True):
     nskey = None
     nsvalue = None
     if len(node.nsmap) > 0:
-        nskey, nsvalue = next(iter(node.nsmap.items()))
+        if node.prefix is not None and node.prefix in node.nsmap:
+            nskey = node.prefix
+            nsvalue = node.nsmap[node.prefix]
+        else:
+            nskey, nsvalue = next(iter(node.nsmap.items()))
 
     node_no_ns_tag = etree.QName(node).localname
     tag = (
